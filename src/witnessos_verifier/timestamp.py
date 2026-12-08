@@ -65,6 +65,10 @@ class TimestampResult:
     revocation_reason: Optional[str] = None
     revocation_source: Optional[str] = None
     revocation_time: Optional[str] = None
+    # True when the authority emitted a BER encoding that asn1crypto re-encodes
+    # to different bytes. The structure is still valid and the CMS signature is
+    # still checked over the original bytes; this only records the fact.
+    der_reencoded: bool = False
 
     @property
     def trust_checks_passed(self) -> bool:
@@ -89,6 +93,42 @@ class DualAnchorResult:
     @property
     def is_degraded(self) -> bool:
         return self.grade == "E4-degraded"
+
+
+def load_timestamp_token(raw: bytes) -> tuple:
+    """Return (CMS ContentInfo token, reencoded) from either RFC 3161 shape.
+
+    Authorities differ on shape and on encoding. Most wrap the token in a
+    TimeStampResp; some return the bare TimeStampToken. Some emit BER, a
+    constructed OCTET STRING, where RFC 3161 asks for DER. Sectigo and Apple
+    both do. The structure still parses, and the CMS signature still covers the
+    original bytes, which openssl checks separately, so a re-encodable response
+    is accepted and flagged rather than reported as malformed. Rejecting it
+    made two mainstream authorities unusable with a confusing parse error.
+    """
+    from asn1crypto import cms, tsp
+
+    bad_response = None
+    try:
+        response = tsp.TimeStampResp.load(raw, strict=True)
+    except (ValueError, TypeError) as exc:
+        bad_response = exc
+    else:
+        status = response['status']['status'].native
+        if status not in ('granted', 'granted_with_mods'):
+            raise ValueError(f'Timestamp response was not granted: {status}')
+        return response['time_stamp_token'], response.dump(force=True) != raw
+
+    try:
+        token = cms.ContentInfo.load(raw, strict=True)
+    except Exception as exc:
+        raise ValueError(
+            'Not a valid RFC 3161 TimeStampResp or CMS timestamp token '
+            f'({bad_response or exc})'
+        ) from exc
+    if token['content_type'].native != 'signed_data':
+        raise ValueError('Not a TimeStampResp and not a CMS SignedData token')
+    return token, False
 
 
 def verify_timestamp(
@@ -127,17 +167,8 @@ def verify_timestamp(
         # Most wrap the token in a TimeStampResp. FreeTSA returns the bare
         # TimeStampToken, which is a CMS ContentInfo and is self-contained, so it is
         # accepted directly rather than reported as a malformed response.
-        try:
-            response = tsp.TimeStampResp.load(raw, strict=True)
-            if response.dump(force=True) != raw:
-                raise ValueError('Non-canonical DER timestamp response')
-            if response['status']['status'].native not in ('granted', 'granted_with_mods'):
-                raise ValueError('Timestamp response was not granted')
-            token = response['time_stamp_token']
-        except (ValueError, TypeError):
-            token = cms.ContentInfo.load(raw, strict=True)
-            if token['content_type'].native != 'signed_data':
-                raise ValueError('Not a TimeStampResp and not a CMS SignedData token')
+        token, reencoded = load_timestamp_token(raw)
+        result.der_reencoded = reencoded
         if token['content_type'].native != 'signed_data':
             raise ValueError('Timestamp token is not CMS SignedData')
         sd = token['content']
@@ -191,7 +222,10 @@ def verify_timestamp(
         signer = signers[0]
         digest_oid = signer['digest_algorithm']['algorithm'].dotted
         if not policy.is_hash_algorithm_allowed(digest_oid):
-            raise ValueError('CMS digest algorithm rejected')
+            raise ValueError(
+                'CMS digest algorithm rejected: '
+                f'{signer["digest_algorithm"]["algorithm"].native} ({digest_oid})'
+            )
         sig_oid = signer['signature_algorithm']['algorithm'].dotted
         # CMS rsaEncryption carries the digest separately in SignerInfo.
         if sig_oid == '1.2.840.113549.1.1.1':
