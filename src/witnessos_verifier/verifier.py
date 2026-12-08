@@ -458,7 +458,13 @@ def verify(bundle_path: Path, alpha_mode: bool = False, *, trust_policy=None, ts
         ledger_result=ledger_result,
         manifest_result=manifest_result,
         corroboration=None,
-        timestamp_result=None,
+        # The bundle-level token is reported here as a fact about the bundle. It
+        # cannot lift the grade on its own: E4 still needs corroboration (E3) and
+        # per-action coverage, which the appraisal below decides. Passing None
+        # unconditionally made a bundle whose token verified report
+        # "RFC 3161 timestamp invalid or missing" while the verdict printed
+        # TSA PASS, which reads as damaged evidence when none is.
+        timestamp_result=timestamp_result,
         # Presence is a fact about the bundle, not about the verdict: a token that
         # failed to verify and a bundle that never carried one must not produce the
         # same cap text.
