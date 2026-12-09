@@ -45,7 +45,7 @@ Requires Python 3.12+ and OpenSSL 3 on PATH for timestamp authentication.
 ```bash
 # Verify using independently provisioned trust
 witnessos-verifier verify ./path/to/evidence-bundle/ \
-  --trust-policy /path/to/operator-policy.json --tsa-url https://freetsa.org/tsr
+  --trust-policy /path/to/operator-policy.json --tsa-url https://timestamp.sectigo.com
 
 # Verify in Alpha mode - grades capped at E3
 witnessos-verifier verify --alpha ./path/to/evidence-bundle/
@@ -53,6 +53,11 @@ witnessos-verifier verify --alpha ./path/to/evidence-bundle/
 # Get version
 witnessos-verifier --version
 ```
+
+The policy must list the authority you name in `allowed_tsa_urls`, or the timestamp is
+refused. FreeTSA, used in older examples, was retired on 2026-12-08 and cannot anchor new
+records; it remains a legitimate authority for verifying evidence that already carries its
+token.
 
 ## Example fixtures
 
