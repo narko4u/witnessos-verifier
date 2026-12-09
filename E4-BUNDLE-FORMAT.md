@@ -1,5 +1,11 @@
 > **Current verification contract:** Real TSA authentication is supported with explicit operator trust. A signed retention receipt is recorded as an attribute and is not a grade requirement; it is demanded only where a trust policy sets `require_retention`. STRICT revocation remains unavailable. The body below is retained as a record. It includes historical diagnosis from before 2026-10-04, when retention was treated as a grade requirement.
 
+> **FreeTSA is retired.** Every example below names `https://freetsa.org/tsr` because that is
+> the authority the worked examples were produced against. On 2026-12-08 FreeTSA stopped
+> issuing tokens and now refuses requests. The examples remain accurate as a record of the
+> format and of those runs; they are not a live configuration. To verify new evidence, name a
+> running authority in `allowed_tsa_urls` and put its root in `trusted_roots`.
+
 # Authenticated E4 bundles: operator policy and re-anchoring
 
 This release verifies real RFC 3161/CMS signatures and independent retention

@@ -30,6 +30,10 @@ timestamp and the inclusion proof. Nothing else is asked to vouch for the record
 
 Reference policy: `tests/public_tsa_certificates/two-party-standard.json`
 
+The bundled fixtures are FreeTSA-era: their policy files pin `https://freetsa.org/tsr`, so run
+them exactly as written. FreeTSA was retired on 2026-12-08 and cannot anchor new records. For
+live use, name an authority that is running and add it to the policy's `allowed_tsa_urls`.
+
 ```bash
 witnessos-verifier verify BUNDLE \
   --trust-policy tests/public_tsa_certificates/two-party-standard.json \
