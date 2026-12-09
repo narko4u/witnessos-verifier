@@ -1,3 +1,35 @@
+## 1.2.2 (2026-12-09)
+
+### Fixed
+
+- **Timestamps from Sectigo and Apple are no longer reported as malformed.** The verifier
+  required a `TimeStampResp` to re-encode to byte-identical DER and raised
+  `Non-canonical DER timestamp response` otherwise, then fell back to parsing the bytes as
+  a bare CMS token and threw an asn1crypto error naming neither the authority nor the
+  reason. Both authorities emit a BER constructed OCTET STRING in the eContent, which DER
+  forbids and real authorities produce. A re-encodable response is now accepted and
+  recorded on the result as `der_reencoded`.
+- **The signature check is unchanged.** The CMS signature is still verified over the
+  original bytes by `openssl ts -verify`, so accepting BER does not weaken it.
+- **A malformed input is named as malformed.** The fallback now reports that the input is
+  neither a `TimeStampResp` nor a CMS token, and keeps the first parse error instead of
+  replacing it.
+- **A refused digest algorithm names the algorithm.** Apple's TSA signs with SHA-1 and is
+  still refused by policy; the refusal now says so rather than stating only that a digest
+  algorithm was rejected.
+- **A verified anchor is no longer reported as invalid.** The bundle-level grade was
+  computed with the timestamp result discarded, so a bundle whose token verified printed
+  `E4: RFC 3161 timestamp invalid or missing` beside `TSA PASS`. The token is now reported
+  as a met E4 requirement. The grade still needs corroboration and per-action coverage to
+  climb, so this changes the facts reported, not the rung awarded.
+
+### Added
+
+- Ten offline interoperability tests over three real responses captured 2026-12-08 from
+  Sectigo, Apple and IdenTrust, committed unchanged. They cover the parse gate for all
+  three, the BER flag for each, end-to-end verification of Sectigo and IdenTrust against an
+  operator root, the SHA-1 refusal, a wrong imprint on a BER authority, and arbitrary bytes.
+
 ## 1.2.1 (2026-11-24)
 
 Exit status now means what the README already said it meant. A record that does not reach the
